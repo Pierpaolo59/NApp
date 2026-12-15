@@ -84,24 +84,69 @@
     })();
   }
 
+  // ---------- Contatore del recupero ----------
+  // Durata dalla data di inizio a oggi, in anni/mesi/giorni di calendario (o settimane se meno di un mese).
+  function recoverySpan(startKey) {
+    const [y0, m0, d0] = startKey.split("-").map(Number);
+    const now = new Date();
+    const start = new Date(y0, m0 - 1, d0);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const total = Math.round((today - start) / 864e5);
+    if (isNaN(total) || total < 0) return null;
+    let months = (today.getFullYear() - y0) * 12 + (today.getMonth() - (m0 - 1));
+    let anchor = new Date(y0, m0 - 1 + months, Math.min(d0, new Date(y0, m0 + months, 0).getDate()));
+    if (anchor > today) { months--; anchor = new Date(y0, m0 - 1 + months, Math.min(d0, new Date(y0, m0 + months, 0).getDate())); }
+    const days = Math.round((today - anchor) / 864e5);
+    return { total, years: Math.floor(months / 12), months: months % 12, days };
+  }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  const joinParts = (p) => p.length <= 1 ? (p[0] || "") : p.slice(0, -1).join(", ") + " e " + p[p.length - 1];
+  function spanText(s) {
+    if (s.total === 0) return "Oggi è il primo giorno";
+    if (s.years === 0 && s.months === 0) {
+      const w = Math.floor(s.days / 7), d = s.days % 7;
+      return joinParts([w && plural(w, "settimana", "settimane"), d && plural(d, "giorno", "giorni")].filter(Boolean));
+    }
+    return joinParts([s.years && plural(s.years, "anno", "anni"), s.months && plural(s.months, "mese", "mesi"), s.days && plural(s.days, "giorno", "giorni")].filter(Boolean));
+  }
+  // Complimenti sempre positivi, scelti in base al giorno (non alla durata).
+  const PRAISE = [
+    "Complimenti: ogni giorno è un passo.",
+    "Bravo/a! Il tempo che hai costruito è tuo e vale.",
+    "Complimenti per esserci, anche oggi.",
+    "Che bel cammino: un giorno alla volta, ce la stai facendo.",
+    "Ogni giorno pulito è una conquista. Complimenti!",
+    "Sei qui, ed è questo che conta. Bravo/a!",
+    "Complimenti: il coraggio di oggi è già un regalo a te stesso/a.",
+  ];
+  function counterCard() {
+    const s = state.cleanDate ? recoverySpan(state.cleanDate) : null;
+    if (!s) return `<div class="card sage counter-invite"><strong>🌱 Il tuo tempo di recupero</strong>
+      <p class="small" style="margin:.3em 0 .5em">Se ti va, puoi inserire la data di inizio del tuo percorso: qui vedrai il tempo che stai costruendo. Nessuna fretta.</p>
+      <a href="#" data-goto-settings class="small link">Apri le Impostazioni</a></div>`;
+    const praise = PRAISE[s.total % PRAISE.length];
+    return `<section class="card recovery" aria-label="Tempo di recupero">
+      <div class="rec-label">Il tuo tempo di recupero</div>
+      <div class="rec-main"><span class="rec-num">${s.total}</span><span class="rec-unit">${s.total === 1 ? "giorno" : "giorni"}</span></div>
+      ${s.total >= 7 ? `<div class="rec-span">${spanText(s)}</div>` : ""}
+      <div class="rec-praise">🌼 ${s.total === 0 ? "Oggi è il primo giorno. Complimenti per aver iniziato!" : praise}</div>
+    </section>`;
+  }
+
   // ---------- Schermata: Oggi ----------
   function viewOggi() {
     const r = readingOfDay();
     const hour = new Date().getHours();
     const hello = hour < 12 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera";
-    let counter = "";
-    if (state.cleanDate) {
-      const days = Math.floor((new Date(todayKey()) - new Date(state.cleanDate)) / 864e5);
-      if (days >= 0) counter = `<div class="card sage counter"><div class="num">${days}</div><div><strong>${days === 1 ? "giorno" : "giorni"} di recupero</strong><div class="small">Un giorno alla volta. Ogni giorno conta.</div></div></div>`;
-    }
+    const counter = counterCard();
     const done = state.checkins[todayKey()];
     view.innerHTML = `
       <h1>${hello}${state.name ? ", " + esc(state.name) : ""} 🌼</h1>
       <p class="small">${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</p>
+      ${counter}
       ${!state.acceptedNote ? `<div class="card lav"><strong>Prima di iniziare</strong>
         <p class="small" style="margin:.4em 0">Camminare insieme è un piccolo compagno quotidiano. Non è un servizio medico e non sostituisce medici, terapeuti o servizi per le dipendenze. I tuoi dati restano solo su questo telefono.</p>
         <button class="btn" id="okNote">Ho capito</button></div>` : ""}
-      ${counter}
       <h2>La riflessione di oggi</h2>
       ${readingCard(r)}
       <div class="row">
