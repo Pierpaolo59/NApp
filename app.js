@@ -90,7 +90,7 @@
         <button class="btn ghost" data-fav="${r.id}">${fav ? "★ Salvata" : "☆ Salva"}</button>
         <span class="chip">${TOPICS[r.topic].icon} ${esc(TOPICS[r.topic].label)}</span>
       </div>
-      <div class="source">${r.own ? "Testo scritto per Germoglio, non tratto dalla letteratura NA. Uno spunto di riflessione, non un consiglio medico."
+      <div class="source">${r.own ? "Testo scritto per Camminare insieme, non tratto dalla letteratura NA. Uno spunto di riflessione, non un consiglio medico."
         : `Liberamente ispirata a: «${esc(r.source)}», letteratura di Narcotici Anonimi.`}</div>
     </article>`;
   }
