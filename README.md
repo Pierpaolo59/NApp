@@ -1,4 +1,4 @@
-# Germoglio (prima versione)
+# Camminare insieme (prima versione)
 
 Web app installabile (PWA) in italiano, per accompagnare il percorso di recupero.
 Nessun server, nessun account: i dati restano nel `localStorage` del telefono.
@@ -17,4 +17,4 @@ Nessun server, nessun account: i dati restano nel `localStorage` del telefono.
 ## Provarla
 Pubblicata con Netlify (collegato a questo repository, config in `netlify.toml`): ogni push su `main` aggiorna il sito.
 In locale: `python -m http.server` nella cartella e aprire http://localhost:8000.
-Quando si cambiano i file, aumentare `CACHE` in `sw.js` (es. `germoglio-v2`) perché i telefoni scarichino la nuova versione.
+Quando si cambiano i file, aumentare `CACHE` in `sw.js` (es. `camminare-insieme-v3`) perché i telefoni scarichino la nuova versione.
