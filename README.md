@@ -15,6 +15,6 @@ Nessun server, nessun account: i dati restano nel `localStorage` del telefono.
 `sw.js` (offline), `manifest.webmanifest`, `icons/`.
 
 ## Provarla
-Serve un hosting HTTPS statico (GitHub Pages, Netlify, ecc.): basta caricare la cartella.
+Pubblicata con Netlify (collegato a questo repository, config in `netlify.toml`): ogni push su `main` aggiorna il sito.
 In locale: `python -m http.server` nella cartella e aprire http://localhost:8000.
 Quando si cambiano i file, aumentare `CACHE` in `sw.js` (es. `germoglio-v2`) perché i telefoni scarichino la nuova versione.
