@@ -43,8 +43,14 @@ h2{font-size:1.2rem;margin:.2em 0 .5em}
 .btn.block{display:block;width:100%;margin:8px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
-.counter{display:flex;align-items:center;gap:14px}
-.counter .num{font-size:2.4rem;font-weight:800;color:var(--sage-d);line-height:1}
+.recovery{text-align:center;background:linear-gradient(135deg,#EAF2E7,#FCE6D8);padding:22px 18px}
+.rec-label{font-weight:700;color:var(--sage-d);text-transform:uppercase;letter-spacing:.06em;font-size:.8rem}
+.rec-main{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:.1em 0}
+.rec-num{font-size:3.6rem;font-weight:800;color:var(--sage-d);line-height:1.05}
+.rec-unit{font-size:1.3rem;font-weight:700;color:var(--sage-d)}
+.rec-span{font-size:1.05rem;font-weight:600}
+.rec-praise{margin-top:.6em;font-weight:600}
+.counter-invite .link{color:var(--sage-d);font-weight:700}
 
 /* Check-in */
 .faces{display:flex;justify-content:space-between;gap:6px;margin:8px 0 4px}
