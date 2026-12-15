@@ -1,4 +1,4 @@
-/* Germoglio: tutto resta sul dispositivo (localStorage). Nessuna chiamata di rete. */
+/* Camminare insieme: tutto resta sul dispositivo (localStorage). Nessuna chiamata di rete. */
 (function () {
   "use strict";
 
@@ -145,7 +145,7 @@
       <p class="small">${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</p>
       ${counter}
       ${!state.acceptedNote ? `<div class="card lav"><strong>Prima di iniziare</strong>
-        <p class="small" style="margin:.4em 0">Germoglio è un piccolo compagno quotidiano. Non è un servizio medico e non sostituisce medici, terapeuti o servizi per le dipendenze. I tuoi dati restano solo su questo telefono.</p>
+        <p class="small" style="margin:.4em 0">Camminare insieme è un piccolo compagno quotidiano. Non è un servizio medico e non sostituisce medici, terapeuti o servizi per le dipendenze. I tuoi dati restano solo su questo telefono.</p>
         <button class="btn" id="okNote">Ho capito</button></div>` : ""}
       <h2>La riflessione di oggi</h2>
       ${readingCard(r)}
@@ -386,7 +386,7 @@
         <p class="small">Tutti i dati restano solo su questo dispositivo. Nessun account, nessun invio. Se cancelli i dati del browser li perdi.</p>
         <button class="btn ghost" id="sWipe">Cancella tutti i miei dati</button>
       </div>
-      <div class="disclaimer">Germoglio non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, ispirati alla letteratura di Narcotici Anonimi; non sono pubblicazioni ufficiali di NA.</div>`;
+      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, ispirati alla letteratura di Narcotici Anonimi; non sono pubblicazioni ufficiali di NA.</div>`;
     $("#sSave").onclick = () => {
       state.name = $("#sName").value.trim(); state.cleanDate = $("#sDate").value;
       state.contacts.forEach((c, i) => { c.number = $("#c" + i).value.trim(); });
