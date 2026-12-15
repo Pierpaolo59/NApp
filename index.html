@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Germoglio</title>
+  <meta name="description" content="Un piccolo compagno quotidiano per il recupero. Tutto resta sul tuo telefono.">
+  <meta name="theme-color" content="#A8C3A0">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Germoglio">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/logo.svg" alt="" class="logo">
+      <span>Germoglio</span>
+    </div>
+    <div class="top-actions">
+      <button id="btnHelp" class="help-btn" aria-label="Aiuto subito">Aiuto</button>
+      <button id="btnSettings" class="icon-btn" aria-label="Impostazioni">⚙️</button>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="Sezioni">
+    <button data-tab="oggi" class="active"><span>☀️</span>Oggi</button>
+    <button data-tab="checkin"><span>💚</span>Come sto</button>
+    <button data-tab="argomenti"><span>📚</span>Argomenti</button>
+    <button data-tab="parla"><span>💬</span>Parliamo</button>
+  </nav>
+
+  <!-- Finestra aiuto / crisi -->
+  <div id="crisis" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="crisisTitle">
+    <div class="sheet crisis-sheet">
+      <h2 id="crisisTitle">Non sei solo 💛</h2>
+      <p>Se stai pensando di farti del male o sei in pericolo, <strong>chiama subito</strong>. Parlarne adesso con qualcuno può fare la differenza.</p>
+      <div id="crisisList" class="crisis-list"></div>
+      <p class="small">Se puoi, resta vicino a una persona di fiducia. Puoi modificare questi numeri nelle Impostazioni.</p>
+      <button class="btn ghost" data-close="crisis">Chiudi</button>
+    </div>
+  </div>
+
+  <!-- Esercizio di respiro -->
+  <div id="breath" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Respiriamo insieme">
+    <div class="sheet breath-sheet">
+      <div class="breath-circle"><span id="breathText">Inspira</span></div>
+      <p class="small">Segui il cerchio per un minuto. Dentro col naso, fuori lentamente dalla bocca.</p>
+      <button class="btn ghost" data-close="breath">Ho finito</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
