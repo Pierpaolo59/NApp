@@ -497,5 +497,17 @@
     });
   }
 
+  // Spazio in fondo alle pagine pari all'altezza reale del menu (cambia con la dimensione del testo
+  // del telefono e con l'area di sicurezza), così il menu non copre la fine dei testi.
+  const tabbar = document.querySelector(".tabbar");
+  function fitTabbar() {
+    const h = tabbar.getBoundingClientRect().height;
+    if (h > 0) document.body.style.setProperty("--tabbar-h", Math.ceil(h) + "px");
+  }
+  fitTabbar();
+  window.addEventListener("resize", fitTabbar);
+  window.addEventListener("load", fitTabbar);
+  if ("ResizeObserver" in window) new ResizeObserver(fitTabbar).observe(tabbar);
+
   setTab("oggi");
 })();
