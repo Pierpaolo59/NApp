@@ -1,5 +1,5 @@
 /* Service worker: salva l'app in cache al primo caricamento, poi funziona offline. */
-const CACHE = "camminare-insieme-v3";
+const CACHE = "camminare-insieme-v4";
 const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./manifest.webmanifest",
   "./icons/logo.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 self.addEventListener("install", (e) => {

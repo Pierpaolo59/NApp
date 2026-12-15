@@ -35,8 +35,49 @@
     const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 2200);
   }
-  function dayOfYear(d = new Date()) { return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); }
-  const readingOfDay = () => READINGS[(dayOfYear() + new Date().getFullYear()) % READINGS.length];
+
+  // ---------- Riflessioni senza ripetizioni ----------
+  // Ogni elenco (tutte, o un argomento) ha un ordine mescolato salvato sul telefono:
+  // si scorrono tutte prima di ricominciare, e la stessa non compare mai due volte di seguito.
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function nextFrom(key, list) {
+    if (!list.length) return null;
+    const ids = list.map((r) => r.id);
+    const decks = state.decks || (state.decks = {});
+    let d = decks[key];
+    if (!d || !Array.isArray(d.order)) d = decks[key] = { order: shuffle(ids.slice()), pos: 0 };
+    // Allinea l'ordine ai contenuti attuali: via i testi tolti, nuovi testi tra quelli ancora da leggere.
+    const before = d.order.slice(0, d.pos).filter((id) => ids.includes(id));
+    const rest = d.order.slice(d.pos).filter((id) => ids.includes(id));
+    ids.filter((id) => !before.includes(id) && !rest.includes(id))
+      .forEach((id) => rest.splice(Math.floor(Math.random() * (rest.length + 1)), 0, id));
+    d.order = before.concat(rest); d.pos = before.length;
+    if (d.pos >= d.order.length) {           // giro completo: nuovo ordine
+      d.order = shuffle(ids.slice()); d.pos = 0;
+    }
+    // Mai lo stesso testo appena mostrato.
+    if (d.order[d.pos] === state.lastReading && d.order.length > 1) {
+      const swap = d.pos + 1 < d.order.length ? d.pos + 1 : null;
+      if (swap !== null) [d.order[d.pos], d.order[swap]] = [d.order[swap], d.order[d.pos]];
+      else { d.order = shuffle(ids.slice()); d.pos = 0; if (d.order[0] === state.lastReading) d.order.push(d.order.shift()); }
+    }
+    const id = d.order[d.pos++];
+    state.lastReading = id; save();
+    return list.find((r) => r.id === id);
+  }
+  // La riflessione del giorno resta la stessa per tutta la giornata, ma viene dalla sequenza.
+  function readingOfDay() {
+    const k = todayKey();
+    const cur = state.daily && state.daily.date === k && READINGS.find((r) => r.id === state.daily.id);
+    if (cur) return cur;
+    const r = nextFrom("tutte", READINGS);
+    state.daily = { date: k, id: r.id }; save();
+    return r;
+  }
+  const nextOfTopic = (t) => nextFrom("tema:" + t, byTopic(t));
   const byTopic = (t) => READINGS.filter((r) => r.topic === t);
 
   function readingCard(r, cls = "peach") {
@@ -49,7 +90,8 @@
         <button class="btn ghost" data-fav="${r.id}">${fav ? "★ Salvata" : "☆ Salva"}</button>
         <span class="chip">${TOPICS[r.topic].icon} ${esc(TOPICS[r.topic].label)}</span>
       </div>
-      <div class="source">Liberamente ispirata a: «${esc(r.source)}», letteratura di Narcotici Anonimi.</div>
+      <div class="source">${r.own ? "Testo scritto per Camminare insieme, non tratto dalla letteratura NA. Uno spunto di riflessione, non un consiglio medico."
+        : `Liberamente ispirata a: «${esc(r.source)}», letteratura di Narcotici Anonimi.`}</div>
     </article>`;
   }
 
@@ -156,7 +198,7 @@
       <div class="disclaimer" style="margin-top:18px">Questa app non sostituisce cure professionali. Se sei in difficoltà tocca <strong>Aiuto</strong> in alto.</div>`;
     const ok = $("#okNote"); if (ok) ok.onclick = () => { state.acceptedNote = true; save(); viewOggi(); };
     $("#another").onclick = () => {
-      const other = pick(READINGS.filter((x) => x.id !== r.id));
+      const other = nextFrom("tutte", READINGS);
       view.querySelector("article").outerHTML = readingCard(other);
     };
   }
@@ -199,7 +241,7 @@
       state.checkins[key] = c; save();
       if (isCrisis(c.note)) { openCrisis(); }
       const topic = topicFromCheckin(c);
-      $("#suggest").innerHTML = `<p><strong>Grazie per esserti fermato un momento.</strong> ${esc(responseFor(c))}</p>${readingCard(pick(byTopic(topic)), "sage")}
+      $("#suggest").innerHTML = `<p><strong>Grazie per esserti fermato un momento.</strong> ${esc(responseFor(c))}</p>${readingCard(nextOfTopic(topic), "sage")}
         ${c.urge >= 2 ? `<button class="btn alt" data-breath>Respiriamo un minuto</button>` : ""}`;
       toast("Salvato sul telefono");
       $("#suggest").scrollIntoView({ behavior: "smooth" });
@@ -253,10 +295,13 @@
     { label: "Rabbia o nervosismo", topic: "accettazione", say: "La rabbia è un'emozione normale. A volte è un disagio con noi stessi travestito. Prima di agire, un respiro.", extra: ["breath"] },
     { label: "Tristezza", topic: "accettazione", say: "È normale sentirsi tristi, non è un fallimento. Sii gentile con te oggi.", extra: ["call"] },
     { label: "Noia, vuoto", topic: "noia", say: "I giorni grigi capitano. Spesso sono proprio quelli in cui, sotto sotto, si cresce.", extra: [] },
+    { label: "Sono in una situazione a rischio", topic: "rischio", say: "Hai fatto bene a fermarti un attimo: accorgersi del rischio è già proteggersi. Se puoi, allontanati da quella situazione e senti subito qualcuno di fiducia.", extra: ["call", "breath"] },
     { label: "Ho avuto una ricaduta", topic: "ricaduta", say: "Grazie per la tua onestà. Una ricaduta non cancella tutto quello che hai fatto. La cosa più importante ora è non restare solo/a con questo.", extra: ["call"] }
   ];
   const KEYWORDS = [
     { k: ["voglia", "usare", "farmi", "sballo", "craving", "bere", "dose"], topic: "voglia" },
+    { k: ["situazione a rischio", "a rischio", "spacciat", "pusher", "con cui usavo", "con cui mi facevo", "vecchi amici", "vecchio amico", "giro di prima",
+      "ho incontrato", "soldi", "stipendio", "contanti", "festa", "feste", "natale", "capodanno", "stress", "dove usavo", "mi hanno offerto"], topic: "rischio" },
     { k: ["solo", "sola", "nessuno", "isolat"], topic: "insieme" },
     { k: ["paura", "ansia", "panico", "agitat", "preoccup"], topic: "paura" },
     { k: ["rabbia", "arrabbiat", "nervos", "incazz", "risentim"], topic: "accettazione" },
@@ -312,7 +357,7 @@
       .concat([{ label: "Preferisco scrivere", run: () => bot("Ti ascolto. Scrivi come ti senti, con parole tue.") }]) });
   }
   function respondFeeling(f) {
-    bot(f.say, { reading: pick(byTopic(f.topic)), quick: extrasQuick(f.extra) });
+    bot(f.say, { reading: nextOfTopic(f.topic), quick: extrasQuick(f.extra) });
   }
   function recordMood(v) {
     const k = todayKey(); state.checkins[k] = Object.assign({}, state.checkins[k] || {}, { mood: v }); save();
@@ -331,13 +376,16 @@
       return;
     }
     const t = norm(txt);
+    // Le situazioni a rischio hanno la precedenza sulle domande frequenti (es. "ho incontrato" non è "riunione").
+    const risk = KEYWORDS.find((g) => g.topic === "rischio" && g.k.some((k) => t.includes(k)));
+    if (risk) { respondFeeling(FEELINGS.find((x) => x.topic === "rischio")); return; }
     const faq = FAQ.find((f) => f.keys.some((k) => t.includes(norm(k))));
-    if (faq) { bot(faq.answer, { reading: pick(byTopic(faq.topic)), quick: extrasQuick([]) }); return; }
+    if (faq) { bot(faq.answer, { reading: nextOfTopic(faq.topic), quick: extrasQuick([]) }); return; }
     const hit = KEYWORDS.find((g) => g.k.some((k) => t.includes(k)));
     if (hit) {
       const f = FEELINGS.find((x) => x.topic === hit.topic);
       if (f) { respondFeeling(f); return; }
-      bot("Grazie per avermelo raccontato. Ecco qualcosa che potrebbe parlarti:", { reading: pick(byTopic(hit.topic)), quick: extrasQuick([]) });
+      bot("Grazie per avermelo raccontato. Ecco qualcosa che potrebbe parlarti:", { reading: nextOfTopic(hit.topic), quick: extrasQuick([]) });
       return;
     }
     bot("Ti ho letto. Non sono sicuro di aver capito bene: vuoi scegliere tu l'argomento?", { quick: FEELINGS.slice(0, 4).map((f) => ({ label: f.label, run: () => respondFeeling(f) }))
@@ -386,7 +434,7 @@
         <p class="small">Tutti i dati restano solo su questo dispositivo. Nessun account, nessun invio. Se cancelli i dati del browser li perdi.</p>
         <button class="btn ghost" id="sWipe">Cancella tutti i miei dati</button>
       </div>
-      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, ispirati alla letteratura di Narcotici Anonimi; non sono pubblicazioni ufficiali di NA.</div>`;
+      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, in parte ispirati alla letteratura di Narcotici Anonimi; non sono pubblicazioni ufficiali di NA.</div>`;
     $("#sSave").onclick = () => {
       state.name = $("#sName").value.trim(); state.cleanDate = $("#sDate").value;
       state.contacts.forEach((c, i) => { c.number = $("#c" + i).value.trim(); });
