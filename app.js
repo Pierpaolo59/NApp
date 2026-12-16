@@ -96,7 +96,7 @@
         <span class="chip">${TOPICS[r.topic].icon} ${esc(TOPICS[r.topic].label)}</span>
       </div>
       ${r.own ? "" : `<div class="source">${r.lit ? "Spunto dalla letteratura sul recupero, scritto con parole nostre. Uno spunto di riflessione, non un consiglio medico."
-        : `Liberamente ispirata a: «${esc(r.source)}», letteratura di Narcotici Anonimi.`}</div>`}
+        : `Liberamente ispirata a: «${esc(r.source)}», letteratura di ${r.org === "AA" ? "Alcolisti Anonimi" : "Narcotici Anonimi"}.`}</div>`}
     </article>`;
   }
 
@@ -655,7 +655,7 @@
         <button class="btn ghost" id="sExport">📤 Esporta e invia</button>
         <button class="btn ghost" id="sWipe">Cancella tutti i miei dati</button>
       </div>
-      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, in parte ispirati alla letteratura di Narcotici Anonimi e in parte alla letteratura sul recupero; non sono pubblicazioni ufficiali di NA.</div>`;
+      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, in parte ispirati alla letteratura di Narcotici Anonimi e di Alcolisti Anonimi e in parte alla letteratura sul recupero; non sono pubblicazioni ufficiali di NA o di AA.</div>`;
     $("#sSave").onclick = () => {
       state.name = $("#sName").value.trim(); state.cleanDate = $("#sDate").value;
       state.contacts.forEach((c, i) => { c.number = $("#c" + i).value.trim(); });

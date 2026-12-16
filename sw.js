@@ -2,7 +2,7 @@
    File dell'app (pagina, script, testi, stile): prima chiede alla rete la versione nuova
    e usa la copia salvata solo se non c'è connessione (o se la rete non risponde entro 4 secondi).
    Icone: copia salvata, perché cambiano di rado. */
-const CACHE = "camminare-insieme-v8";
+const CACHE = "camminare-insieme-v9";
 const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./manifest.webmanifest",
   "./icons/logo.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 const TIMEOUT_MS = 4000;
