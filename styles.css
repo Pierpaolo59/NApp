@@ -131,3 +131,4 @@ textarea{min-height:80px;resize:vertical}
 .guide summary{font-weight:700;cursor:pointer}
 .guide details .small{margin-top:6px;color:var(--ink)}
 .tabbar button{font-size:.72rem}
+.ev-input{min-height:64px}
