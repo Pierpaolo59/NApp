@@ -5,5 +5,7 @@
   "assets": {
     "directory": "./",
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Necessario per le anteprime delle PR (comando "npx wrangler preview").
+  "previews": {}
 }
