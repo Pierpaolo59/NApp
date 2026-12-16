@@ -30,6 +30,7 @@
   <nav class="tabbar" aria-label="Sezioni">
     <button data-tab="oggi" class="active"><span>☀️</span>Oggi</button>
     <button data-tab="checkin"><span>💚</span>Come sto</button>
+    <button data-tab="diario"><span>📔</span>Diario</button>
     <button data-tab="argomenti"><span>📚</span>Argomenti</button>
     <button data-tab="parla"><span>💬</span>Parliamo</button>
   </nav>
@@ -52,6 +53,11 @@
       <p class="small">Segui il cerchio per un minuto. Dentro col naso, fuori lentamente dalla bocca.</p>
       <button class="btn ghost" data-close="breath">Ho finito</button>
     </div>
+  </div>
+
+  <!-- Finestra generica: scrivere nel diario, esportare -->
+  <div id="sheet" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="sheet" id="sheetBody"></div>
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
