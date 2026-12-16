@@ -95,8 +95,6 @@
         <button class="btn ghost" data-write="${r.id}">✍️ Scrivi</button>
         <span class="chip">${TOPICS[r.topic].icon} ${esc(TOPICS[r.topic].label)}</span>
       </div>
-      ${r.own ? "" : `<div class="source">${r.lit ? "Spunto dalla letteratura sul recupero, scritto con parole nostre. Uno spunto di riflessione, non un consiglio medico."
-        : `Liberamente ispirata a: «${esc(r.source)}», letteratura di ${r.org === "AA" ? "Alcolisti Anonimi" : "Narcotici Anonimi"}.`}</div>`}
     </article>`;
   }
 
