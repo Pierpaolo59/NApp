@@ -621,6 +621,7 @@
     ["📚 Argomenti", "Scegli un tema (paura, voglia di usare, ricaduta, gratitudine...) o cerca una parola. In fondo trovi le riflessioni che hai salvato."],
     ["💬 Parliamo", "Un assistente semplice che ti chiede come stai e ti propone letture o un esercizio di respiro. Funziona senza internet, non è una persona e non è un medico. La conversazione non viene salvata."],
     ["🆘 Aiuto", "Il pulsante rosso in alto apre subito i numeri di aiuto: il 112 e i numeri che inserisci qui sotto (linea di ascolto, sponsor, persona di fiducia). Ti conviene inserirli adesso, quando stai bene."],
+    ["🔔 Promemoria quotidiano", "Se vuoi, l'app ti manda ogni giorno una notifica che ti ricorda la riflessione. Si attiva qui sotto, in «Promemoria quotidiano». Funziona sui telefoni Android con Chrome, con l'app installata sulla schermata Home. L'orario lo sceglie il telefono (di solito più o meno alla stessa ora, mai di notte) e in alcuni giorni potrebbe saltare. La notifica nasce sul telefono: non passa da nessun server e non costa nulla."],
     ["📲 Installare e usare offline", "Installala sulla schermata Home (vedi «Installa sul telefono» qui sotto): si apre come un'app e funziona anche senza connessione. I dati sono legati a questo telefono e a questo browser: su un altro dispositivo non li ritrovi."],
   ];
 
@@ -644,6 +645,10 @@
           <input type="tel" id="c${i}" value="${esc(c.number)}" placeholder="Numero di telefono">`).join("")}
       </div>
       <button class="btn block" id="sSave">Salva</button>
+      <div class="card sage"><strong>🔔 Promemoria quotidiano</strong>
+        <p class="small" id="remStatus">Una notifica al giorno per ricordarti la riflessione.</p>
+        <button class="btn" id="remToggle">Attiva il promemoria</button>
+      </div>
       <div class="card"><strong>Installa sul telefono</strong>
         <p class="small" id="installHelp">Android (Chrome): menu ⋮ → «Installa app» o «Aggiungi a schermata Home». iPhone (Safari): tasto Condividi → «Aggiungi alla schermata Home».</p>
         <button class="btn alt ${deferredPrompt ? "" : "hidden"}" id="sInstall">Installa ora</button>
@@ -662,11 +667,70 @@
     $("#sExport").onclick = openExport;
     $("#sWipe").onclick = () => {
       if (confirm("Vuoi davvero cancellare tutti i dati salvati su questo telefono, diario compreso?")) {
-        localStorage.removeItem(KEY); state = load(); chatLog = []; toast("Dati cancellati"); setTab("oggi");
+        localStorage.removeItem(KEY); state = load();
+        navigator.serviceWorker && navigator.serviceWorker.ready.then((r) => r.periodicSync && r.periodicSync.unregister(REM_TAG)).catch(() => {}); chatLog = []; toast("Dati cancellati"); setTab("oggi");
       }
     };
+    setupReminderCard();
     $("#sInstall").onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt = null; };
     window.scrollTo(0, 0);
+  }
+
+  // ---------- Promemoria quotidiano ----------
+  // Usa la "sincronizzazione periodica" del browser (Chrome su Android, app installata):
+  // il telefono sveglia il service worker circa una volta al giorno e questo mostra la notifica.
+  // Nessun server, nessun costo, nessun dato inviato.
+  const REM_TAG = "riflessione-del-giorno";
+  async function reminderSupport() {
+    if (!("serviceWorker" in navigator) || !("Notification" in window)) return "no";
+    const reg = await navigator.serviceWorker.ready;
+    if (!("periodicSync" in reg)) return "no";
+    try {
+      const st = await navigator.permissions.query({ name: "periodic-background-sync" });
+      if (st.state !== "granted") return "install";   // di solito: app non installata
+    } catch (e) { return "no"; }
+    return "ok";
+  }
+  async function reminderActive() {
+    try { const reg = await navigator.serviceWorker.ready; return (await reg.periodicSync.getTags()).includes(REM_TAG); }
+    catch (e) { return false; }
+  }
+  async function setupReminderCard() {
+    const btn = $("#remToggle"), st = $("#remStatus");
+    if (!btn) return;
+    const support = await reminderSupport().catch(() => "no");
+    const on = support === "ok" && Notification.permission === "granted" && await reminderActive();
+    if (currentTab !== "settings") return;
+    if (support === "no") {
+      st.textContent = "Questo telefono o browser non permette i promemoria automatici. Funzionano sui telefoni Android con Chrome, con l'app installata.";
+      btn.classList.add("hidden"); return;
+    }
+    if (support === "install") {
+      st.textContent = "Per ricevere il promemoria, prima installa l'app sulla schermata Home (vedi qui sotto), poi aprila dall'icona e torna qui.";
+      btn.classList.add("hidden"); return;
+    }
+    if (Notification.permission === "denied") {
+      st.textContent = "Le notifiche per questa app sono bloccate. Puoi riattivarle dalle impostazioni del telefono (App › Chrome o Camminare insieme › Notifiche).";
+      btn.classList.add("hidden"); return;
+    }
+    st.textContent = on ? "Attivo: riceverai una notifica al giorno, a un orario scelto dal telefono." : "Una notifica al giorno per ricordarti la riflessione.";
+    btn.textContent = on ? "Disattiva il promemoria" : "Attiva il promemoria";
+    btn.classList.toggle("ghost", on);
+    btn.onclick = async () => {
+      const reg = await navigator.serviceWorker.ready;
+      if (on) {
+        await reg.periodicSync.unregister(REM_TAG).catch(() => {});
+        state.reminder = false; save(); toast("Promemoria disattivato");
+      } else {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { toast("Senza il permesso per le notifiche il promemoria non può funzionare"); setupReminderCard(); return; }
+        try { await reg.periodicSync.register(REM_TAG, { minInterval: 24 * 60 * 60 * 1000 }); }
+        catch (e) { toast("Il telefono non ha permesso di attivare il promemoria"); setupReminderCard(); return; }
+        state.reminder = true; save();
+        reg.showNotification("Camminare insieme", { body: "Promemoria attivato: ci sentiamo ogni giorno 🌼", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "conferma" });
+      }
+      setupReminderCard();
+    };
   }
 
   // ---------- Navigazione ----------
