@@ -10,6 +10,7 @@
     acceptedNote: false,
     checkins: {},          // "AAAA-MM-GG": {mood, energy, sleep, urge, note}
     favorites: [],
+    diary: [],             // riflessioni personali: {id, t (ms), text, readingId?, readingTitle?, edited?}
     contacts: [
       // Segnaposto modificabili dall'utente nelle Impostazioni.
       { label: "Emergenze", number: "112", primary: true },
@@ -18,8 +19,11 @@
     ]
   };
   function load() {
-    try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY)) || {}); }
-    catch (e) { return Object.assign({}, defaults); }
+    let s;
+    try { s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY)) || {}); }
+    catch (e) { s = Object.assign({}, defaults); }
+    if (!Array.isArray(s.diary)) s.diary = [];
+    return s;
   }
   let state = load();
   function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -88,11 +92,9 @@
       <div class="ask">${esc(r.ask)}</div>
       <div class="row" style="margin-top:10px">
         <button class="btn ghost" data-fav="${r.id}">${fav ? "★ Salvata" : "☆ Salva"}</button>
+        <button class="btn ghost" data-write="${r.id}">✍️ Scrivi</button>
         <span class="chip">${TOPICS[r.topic].icon} ${esc(TOPICS[r.topic].label)}</span>
       </div>
-      <div class="source">${r.lit ? "Spunto dalla letteratura sul recupero, scritto con parole nostre. Uno spunto di riflessione, non un consiglio medico."
-        : r.own ? "Testo scritto per Camminare insieme, non tratto dalla letteratura NA. Uno spunto di riflessione, non un consiglio medico."
-        : `Liberamente ispirata a: «${esc(r.source)}», letteratura di Narcotici Anonimi.`}</div>
     </article>`;
   }
 
@@ -346,7 +348,7 @@
     return [
       { label: "😊 Bene", run: () => { recordMood(4); bot("Che bello! Vuoi la riflessione di oggi o preferisci annotare una cosa per cui sei grato?", { quick: [
         { label: "La riflessione di oggi", run: () => bot("Eccola:", { reading: readingOfDay(), quick: extrasQuick([]) }) },
-        { label: "Annoto una gratitudine", run: () => { setTab("checkin"); } },
+        { label: "Annoto una gratitudine", run: () => openWrite({ prompt: "Oggi sono grato/a per..." }) },
         { label: "Per ora basta", run: () => bot("A presto. Buona giornata 🌼") }] }); } },
       { label: "😐 Così così", run: () => { recordMood(3); askFeeling(); } },
       { label: "😟 Male", run: () => { recordMood(2); askFeeling(); } },
@@ -410,11 +412,226 @@
     };
   }
 
+  // ---------- Diario personale ----------
+  // Le riflessioni scritte dall'utente, con data e ora, salvate solo sul telefono.
+  const SLEEP = ["", "male", "così così", "bene"];
+  const ENERGY = ["", "stanco/a", "normale", "in forma"];
+  const URGE = ["nessuna", "un po'", "forte", "fortissima"];
+  const fmtDay = (d) => d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const fmtTime = (d) => d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const keyToDate = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 23, 59); };
+
+  function openSheet(html) {
+    $("#sheetBody").innerHTML = html;
+    $("#sheet").classList.remove("hidden");
+    $("#sheetBody").scrollTop = 0;
+  }
+  const closeSheet = () => $("#sheet").classList.add("hidden");
+
+  // Scrivere (o modificare) una riflessione. opts: {reading, entry, prompt}
+  function openWrite(opts = {}) {
+    const entry = opts.entry || null;
+    const r = opts.reading || (entry && entry.readingId && READINGS.find((x) => x.id === entry.readingId)) || null;
+    const title = r ? r.title : entry && entry.readingTitle;
+    openSheet(`<h2>${entry ? "Modifica la riflessione" : "La mia riflessione"}</h2>
+      ${title ? `<p class="small" style="margin:0 0 6px">Su: <strong>«${esc(title)}»</strong></p>` : ""}
+      ${r && !entry ? `<div class="ask" style="margin-bottom:10px">${esc(r.ask)}</div>` : ""}
+      <p class="small" style="margin:0 0 6px">${esc(fmtDay(entry ? new Date(entry.t) : new Date()))}</p>
+      <textarea id="wText" class="diary-input" placeholder="${esc(opts.prompt || "Scrivi liberamente: cosa ti fa pensare, come ti senti, cosa vuoi ricordare...")}">${entry ? esc(entry.text) : ""}</textarea>
+      <div class="row">
+        <button class="btn" id="wSave">Salva nel diario</button>
+        <button class="btn ghost" data-close="sheet">Annulla</button>
+      </div>
+      <p class="small">Resta solo su questo telefono. La ritrovi nella sezione <strong>Diario</strong>.</p>`);
+    const ta = $("#wText");
+    if (opts.prompt && !entry) { ta.value = opts.prompt + " "; }
+    setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 50);
+    $("#wSave").onclick = () => {
+      const text = ta.value.trim();
+      if (!text || (opts.prompt && text === opts.prompt.trim())) { toast("Scrivi qualcosa prima di salvare"); return; }
+      if (entry) { entry.text = text; entry.edited = Date.now(); }
+      else state.diary.push({ id: Date.now(), t: Date.now(), text, readingId: r ? r.id : null, readingTitle: r ? r.title : "" });
+      save(); closeSheet(); toast("Salvata nel diario");
+      if (isCrisis(text)) openCrisis();
+      if (currentTab === "diario") viewDiario();
+    };
+  }
+
+  // Tutte le voci (riflessioni + note di "Come sto"), dalla più recente.
+  function diaryItems(opts = { diary: true, checkins: true }) {
+    const items = [];
+    if (opts.diary) state.diary.forEach((e) => items.push({ kind: "diary", t: e.t, e }));
+    if (opts.checkins) Object.entries(state.checkins).forEach(([k, c]) => {
+      if (c && (c.mood || c.sleep || c.energy || c.urge != null || c.note)) items.push({ kind: "check", t: keyToDate(k).getTime(), key: k, c });
+    });
+    return items.sort((a, b) => b.t - a.t);
+  }
+  function checkSummary(c) {
+    return [c.mood && "Umore " + MOODS[c.mood - 1], c.sleep && "Sonno: " + SLEEP[c.sleep], c.energy && "Energia: " + ENERGY[c.energy],
+      c.urge != null && "Voglia di usare: " + URGE[c.urge]].filter(Boolean).join(" · ");
+  }
+
+  function viewDiario() {
+    const showChecks = state.diaryShowChecks !== false;
+    const items = diaryItems({ diary: true, checkins: showChecks });
+    let lastDay = "";
+    const list = items.map((it) => {
+      const d = new Date(it.t); const day = fmtDay(d);
+      const head = day !== lastDay ? `<h3 class="day">${esc(day)}</h3>` : ""; lastDay = day;
+      if (it.kind === "check") return head + `<div class="card entry check"><div class="entry-meta">💚 Come sto</div>
+        ${checkSummary(it.c) ? `<div class="small">${esc(checkSummary(it.c))}</div>` : ""}
+        ${it.c.note ? `<p class="entry-text">${esc(it.c.note)}</p>` : ""}</div>`;
+      const e = it.e;
+      return head + `<div class="card entry"><div class="entry-meta">✍️ ${esc(fmtTime(d))}${e.readingTitle ? ` · su «${esc(e.readingTitle)}»` : ""}${e.edited ? " · modificata" : ""}</div>
+        <p class="entry-text">${esc(e.text)}</p>
+        <div class="row"><button class="link-btn" data-edit="${e.id}">Modifica</button><button class="link-btn del" data-del="${e.id}">Elimina</button></div></div>`;
+    }).join("");
+    view.innerHTML = `<h1>Il mio diario</h1>
+      <p class="small">Le tue riflessioni, con la data. Restano solo su questo telefono, finché non decidi tu di inviarle.</p>
+      <div class="row">
+        <button class="btn" id="dNew">✍️ Scrivi una riflessione</button>
+        <button class="btn alt" id="dExport" ${items.length ? "" : "disabled"}>📤 Esporta e invia</button>
+      </div>
+      <label class="check-line"><input type="checkbox" id="dChecks" ${showChecks ? "checked" : ""}> Mostra anche le note di «Come sto»</label>
+      ${list || `<div class="card sage"><strong>Il diario è vuoto</strong>
+        <p class="small" style="margin:.3em 0 0">Puoi scrivere qui quello che pensi, oppure toccare <strong>✍️ Scrivi</strong> sotto una riflessione: la tua nota resterà collegata a quel testo.</p></div>`}`;
+    $("#dNew").onclick = () => openWrite();
+    $("#dExport").onclick = openExport;
+    $("#dChecks").onchange = (e) => { state.diaryShowChecks = e.target.checked; save(); viewDiario(); };
+    view.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openWrite({ entry: state.diary.find((x) => x.id === +b.dataset.edit) })));
+    view.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => {
+      if (!confirm("Vuoi eliminare questa riflessione? Non si potrà recuperare.")) return;
+      state.diary = state.diary.filter((x) => x.id !== +b.dataset.del); save(); viewDiario(); toast("Riflessione eliminata");
+    }));
+  }
+
+  // ---------- Esportare e inviare ----------
+  // Niente parte in automatico: l'utente sceglie cosa includere, vede l'anteprima e decide dove mandarla.
+  function buildExport(o) {
+    const from = o.days ? Date.now() - o.days * 864e5 : 0;
+    const items = diaryItems({ diary: o.diary, checkins: o.checkins }).filter((it) => it.t >= from).reverse();
+    const lines = ["CAMMINARE INSIEME · IL MIO DIARIO"];
+    if (state.name) lines.push("Di: " + state.name);
+    lines.push("Esportato il " + fmtDay(new Date()) + " alle " + fmtTime(new Date()));
+    lines.push("Periodo: " + (o.days ? "ultimi " + o.days + " giorni" : "tutto"));
+    const s = state.cleanDate && recoverySpan(state.cleanDate);
+    if (o.recovery && s) lines.push("Tempo di recupero: " + s.total + (s.total === 1 ? " giorno" : " giorni") + " (dal " + keyToDate(state.cleanDate).toLocaleDateString("it-IT") + ")");
+    lines.push("");
+    if (!items.length) lines.push("(Nessuna voce in questo periodo.)");
+    items.forEach((it) => {
+      const d = new Date(it.t);
+      lines.push("────────────");
+      if (it.kind === "check") {
+        lines.push(fmtDay(d) + " · Come sto");
+        const sum = [it.c.mood && "Umore: " + it.c.mood + "/5", it.c.sleep && "Sonno: " + SLEEP[it.c.sleep], it.c.energy && "Energia: " + ENERGY[it.c.energy],
+          it.c.urge != null && "Voglia di usare: " + URGE[it.c.urge]].filter(Boolean).join(" · ");
+        if (sum) lines.push(sum);
+        if (it.c.note) lines.push("Nota: " + it.c.note);
+      } else {
+        lines.push(fmtDay(d) + ", ore " + fmtTime(d) + (it.e.readingTitle ? " · Riflessione su «" + it.e.readingTitle + "»" : " · Riflessione"));
+        lines.push(it.e.text);
+      }
+      lines.push("");
+    });
+    return { text: lines.join("\n"), count: items.length };
+  }
+
+  function openExport() {
+    const o = Object.assign({ days: 30, diary: true, checkins: true, recovery: true }, state.exportPrefs || {});
+    openSheet(`<h2>📤 Esporta e invia</h2>
+      <p class="small" style="margin-top:0">Scegli cosa mandare, per esempio allo sponsor o al terapeuta. Controlla l'anteprima: esce dal telefono solo quello che vedi, e solo quando tocchi un pulsante qui sotto.</p>
+      <label class="q" for="xDays">Periodo</label>
+      <select id="xDays"><option value="7">Ultimi 7 giorni</option><option value="30">Ultimi 30 giorni</option><option value="90">Ultimi 3 mesi</option><option value="0">Tutto</option></select>
+      <label class="check-line"><input type="checkbox" id="xDiary"> Le mie riflessioni del diario</label>
+      <label class="check-line"><input type="checkbox" id="xChecks"> Come sto: umore, sonno, energia, voglia e note</label>
+      <label class="check-line"><input type="checkbox" id="xRec"> Il tempo di recupero</label>
+      <label class="q" for="xPreview">Anteprima <span class="small" id="xCount"></span></label>
+      <textarea id="xPreview" class="preview" readonly></textarea>
+      <div class="export-actions">
+        <button class="btn" id="xShare">📲 Invia con…</button>
+        <button class="btn alt" id="xMail">✉️ Email</button>
+        <button class="btn ghost" id="xFile">💾 Salva file</button>
+        <button class="btn ghost" id="xPdf">🖨️ Stampa o PDF</button>
+        <button class="btn ghost" id="xCopy">📋 Copia testo</button>
+      </div>
+      <button class="btn ghost block" data-close="sheet">Chiudi</button>`);
+    $("#xDays").value = String(o.days); $("#xDiary").checked = o.diary; $("#xChecks").checked = o.checkins; $("#xRec").checked = o.recovery;
+    if (!state.cleanDate) $("#xRec").closest("label").classList.add("hidden");
+    let out;
+    const refresh = () => {
+      Object.assign(o, { days: +$("#xDays").value, diary: $("#xDiary").checked, checkins: $("#xChecks").checked, recovery: $("#xRec").checked });
+      state.exportPrefs = o; save();
+      out = buildExport(o);
+      $("#xPreview").value = out.text;
+      $("#xCount").textContent = "(" + (out.count === 1 ? "1 voce" : out.count + " voci") + ")";
+    };
+    ["xDays", "xDiary", "xChecks", "xRec"].forEach((id) => ($("#" + id).onchange = refresh));
+    refresh();
+    const fileName = () => "diario-camminare-insieme-" + todayKey() + ".txt";
+    const subject = "Il mio diario" + (state.name ? " di " + state.name : "") + " (Camminare insieme)";
+    const downloadFile = () => {
+      const url = URL.createObjectURL(new Blob([out.text], { type: "text/plain;charset=utf-8" }));
+      const a = document.createElement("a"); a.href = url; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); toast("File salvato nei Download");
+    };
+    const copyText = () => {
+      const done = () => toast("Testo copiato: incollalo dove vuoi");
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(out.text).then(done, fallbackCopy); else fallbackCopy();
+      function fallbackCopy() { const ta = $("#xPreview"); ta.removeAttribute("readonly"); ta.select(); document.execCommand("copy"); ta.setAttribute("readonly", ""); done(); }
+    };
+    $("#xShare").onclick = async () => {
+      if (!navigator.share) { toast("Questo browser non ha «Invia con»: uso «Salva file»"); downloadFile(); return; }
+      try {
+        const file = new File([out.text], fileName(), { type: "text/plain" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ title: subject, text: out.text, files: [file] });
+        else await navigator.share({ title: subject, text: out.text });
+      } catch (err) { if (err && err.name !== "AbortError") { try { await navigator.share({ title: subject, text: out.text }); } catch (e) { /* annullato */ } } }
+    };
+    $("#xMail").onclick = () => {
+      let body = out.text;
+      // I link email hanno un limite di lunghezza: oltre, meglio allegare il file o incollare il testo.
+      if (encodeURIComponent(body).length > 6000) {
+        copyText();
+        body = "Il diario è lungo: l'ho copiato, incollalo qui (tieni premuto → Incolla), oppure allega il file con «Salva file».";
+      }
+      location.href = "mailto:?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+    };
+    $("#xFile").onclick = downloadFile;
+    $("#xCopy").onclick = copyText;
+    $("#xPdf").onclick = () => {
+      const w = window.open("", "_blank");
+      if (!w) { toast("Il browser ha bloccato la finestra di stampa"); return; }
+      w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>${esc(subject)}</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>body{font-family:system-ui,sans-serif;color:#333;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.5}
+        pre{white-space:pre-wrap;font:inherit}</style></head><body><pre>${esc(out.text)}</pre>
+        <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);
+      w.document.close();
+    };
+  }
+
   // ---------- Impostazioni ----------
+  // Guida all'uso, mostrata nelle Impostazioni (testo semplice, una voce per funzione).
+  const GUIDE = [
+    ["☀️ Oggi", "Ogni giorno trovi una riflessione nuova: resta la stessa per tutta la giornata e non si ripete finché non le hai lette tutte. Con «Un'altra riflessione» ne leggi subito un'altra. Se hai inserito la data di inizio, in alto vedi il tuo tempo di recupero."],
+    ["☆ Salva e ✍️ Scrivi", "Sotto ogni riflessione ci sono due pulsanti. <strong>Salva</strong> la mette tra le preferite (le ritrovi in Argomenti). <strong>Scrivi</strong> apre uno spazio dove annotare cosa ti fa pensare: la nota va nel Diario con la data e il titolo della riflessione."],
+    ["💚 Come sto", "Un check-in di pochi secondi: umore, sonno, energia, voglia di usare e una nota libera. Rispondi solo a quello che vuoi. Dopo il salvataggio l'app ti propone una lettura adatta a come stai, e sotto vedi l'umore degli ultimi 7 giorni."],
+    ["📔 Diario", "Qui rileggi tutto quello che hai scritto, dal più recente, diviso per giorno. Puoi scrivere una riflessione libera, modificarla o eliminarla. Se vuoi, il diario mostra anche le note di «Come sto»."],
+    ["📤 Esporta e invia", "Dal Diario (o qui nelle Impostazioni) puoi mandare le tue riflessioni a chi vuoi, per esempio allo sponsor o al terapeuta. Scegli il periodo e cosa includere, controlla l'anteprima e poi: <strong>Invia con…</strong> (WhatsApp, Telegram, email e le altre app del telefono), <strong>Email</strong>, <strong>Salva file</strong>, <strong>Stampa o PDF</strong> oppure <strong>Copia testo</strong>. Non parte niente senza che tu lo scelga."],
+    ["📚 Argomenti", "Scegli un tema (paura, voglia di usare, ricaduta, gratitudine...) o cerca una parola. In fondo trovi le riflessioni che hai salvato."],
+    ["💬 Parliamo", "Un assistente semplice che ti chiede come stai e ti propone letture o un esercizio di respiro. Funziona senza internet, non è una persona e non è un medico. La conversazione non viene salvata."],
+    ["🆘 Aiuto", "Il pulsante rosso in alto apre subito i numeri di aiuto: il 112 e i numeri che inserisci qui sotto (linea di ascolto, sponsor, persona di fiducia). Ti conviene inserirli adesso, quando stai bene."],
+    ["📲 Installare e usare offline", "Installala sulla schermata Home (vedi «Installa sul telefono» qui sotto): si apre come un'app e funziona anche senza connessione. I dati sono legati a questo telefono e a questo browser: su un altro dispositivo non li ritrovi."],
+  ];
+
   function openSettings() {
     currentTab = "settings";
     document.querySelectorAll(".tabbar button").forEach((b) => b.classList.remove("active"));
     view.innerHTML = `<h1>Impostazioni</h1>
+      <div class="card sage guide"><strong>📖 Come usare l'app</strong>
+        <p class="small" style="margin:.3em 0 .4em">Tocca una voce per leggere come funziona.</p>
+        ${GUIDE.map(([t, b]) => `<details><summary>${t}</summary><div class="small">${b}</div></details>`).join("")}
+      </div>
       <div class="card">
         <label class="q" for="sName">Come vuoi che ti chiami? (facoltativo)</label>
         <input type="text" id="sName" value="${esc(state.name)}">
@@ -432,17 +649,19 @@
         <button class="btn alt ${deferredPrompt ? "" : "hidden"}" id="sInstall">Installa ora</button>
       </div>
       <div class="card lav"><strong>Privacy</strong>
-        <p class="small">Tutti i dati restano solo su questo dispositivo. Nessun account, nessun invio. Se cancelli i dati del browser li perdi.</p>
+        <p class="small">Tutti i dati restano solo su questo dispositivo. Nessun account, nessun invio automatico: qualcosa esce dal telefono solo quando lo esporti tu, con «Esporta e invia». Se cancelli i dati del browser li perdi.</p>
+        <button class="btn ghost" id="sExport">📤 Esporta e invia</button>
         <button class="btn ghost" id="sWipe">Cancella tutti i miei dati</button>
       </div>
-      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, in parte ispirati alla letteratura di Narcotici Anonimi e in parte alla letteratura sul recupero; non sono pubblicazioni ufficiali di NA.</div>`;
+      <div class="disclaimer">Camminare insieme non è un dispositivo medico e non sostituisce medici, terapeuti o servizi per le dipendenze. Le riflessioni sono testi brevi scritti da noi, in parte ispirati alla letteratura di Narcotici Anonimi e di Alcolisti Anonimi e in parte alla letteratura sul recupero; non sono pubblicazioni ufficiali di NA o di AA.</div>`;
     $("#sSave").onclick = () => {
       state.name = $("#sName").value.trim(); state.cleanDate = $("#sDate").value;
       state.contacts.forEach((c, i) => { c.number = $("#c" + i).value.trim(); });
       save(); toast("Impostazioni salvate");
     };
+    $("#sExport").onclick = openExport;
     $("#sWipe").onclick = () => {
-      if (confirm("Vuoi davvero cancellare tutti i dati salvati su questo telefono?")) {
+      if (confirm("Vuoi davvero cancellare tutti i dati salvati su questo telefono, diario compreso?")) {
         localStorage.removeItem(KEY); state = load(); chatLog = []; toast("Dati cancellati"); setTab("oggi");
       }
     };
@@ -452,7 +671,7 @@
 
   // ---------- Navigazione ----------
   let currentTab = "oggi";
-  const VIEWS = { oggi: viewOggi, checkin: viewCheckin, argomenti: () => viewArgomenti(), parla: viewParla };
+  const VIEWS = { oggi: viewOggi, checkin: viewCheckin, diario: viewDiario, argomenti: () => viewArgomenti(), parla: viewParla };
   function setTab(t) {
     currentTab = t;
     document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
@@ -471,6 +690,8 @@
       save(); fav.textContent = i >= 0 ? "☆ Salva" : "★ Salvata"; return;
     }
     if (e.target.closest("[data-breath]")) { openBreath(); return; }
+    const wr = e.target.closest("[data-write]");
+    if (wr) { const r = READINGS.find((x) => x.id === +wr.dataset.write); openWrite({ reading: r }); return; }
     const go = e.target.closest("[data-tab-go]"); if (go) { setTab(go.dataset.tabGo); return; }
     if (e.target.closest("[data-goto-settings]")) { e.preventDefault(); $("#crisis").classList.add("hidden"); openSettings(); return; }
     const close = e.target.closest("[data-close]");
@@ -496,6 +717,18 @@
       }).catch(() => {});
     });
   }
+
+  // Spazio in fondo alle pagine pari all'altezza reale del menu (cambia con la dimensione del testo
+  // del telefono e con l'area di sicurezza), così il menu non copre la fine dei testi.
+  const tabbar = document.querySelector(".tabbar");
+  function fitTabbar() {
+    const h = tabbar.getBoundingClientRect().height;
+    if (h > 0) document.body.style.setProperty("--tabbar-h", Math.ceil(h) + "px");
+  }
+  fitTabbar();
+  window.addEventListener("resize", fitTabbar);
+  window.addEventListener("load", fitTabbar);
+  if ("ResizeObserver" in window) new ResizeObserver(fitTabbar).observe(tabbar);
 
   setTab("oggi");
 })();
