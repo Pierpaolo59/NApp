@@ -198,6 +198,9 @@
         <button class="btn alt" id="another">Un'altra riflessione</button>
         ${done ? `<span class="small">Check-in di oggi fatto ✓</span>` : `<button class="btn ghost" data-tab-go="checkin">Come sto oggi?</button>`}
       </div>
+      ${new Date().getHours() >= 18 && !eveningEntryToday() ? `<div class="card lav" style="margin-top:18px"><strong>🌙 Le domande della sera</strong>
+        <p class="small" style="margin:.3em 0 .5em">Tre domande per ripensare alla giornata, quando hai un momento.</p>
+        <button class="btn ghost" data-tab-go="diario">Rispondi</button></div>` : ""}
       <div class="disclaimer" style="margin-top:18px">Questa app non sostituisce cure professionali. Se sei in difficoltà tocca <strong>Aiuto</strong> in alto.</div>`;
     const ok = $("#okNote"); if (ok) ok.onclick = () => { state.acceptedNote = true; save(); viewOggi(); };
     $("#another").onclick = () => {
@@ -471,6 +474,73 @@
       c.urge != null && "Voglia di usare: " + URGE[c.urge]].filter(Boolean).join(" · ");
   }
 
+  // ---------- Le domande della sera ----------
+  // Ispirate all'inventario giornaliero «Vivendo il programma» (senza riferimenti religiosi).
+  // Tre domande al giorno, sempre le stesse per tutta la giornata, diverse da un giorno all'altro.
+  const EVENING_Q = [
+    "Oggi è stata una buona giornata? Perché?",
+    "Sono stato gentile con me stesso oggi?",
+    "Che cosa ho fatto oggi che non avrei voluto fare?",
+    "Che cosa ho tralasciato che avrei voluto fare?",
+    "Ho letto o ascoltato qualcosa che mi ha aiutato oggi?",
+    "Ero contento oggi? Che cosa mi ha fatto stare bene?",
+    "Ero sereno oggi? Che cosa mi ha tolto la serenità?",
+    "Ho parlato con lo sponsor o con una persona di fiducia oggi?",
+    "Sono andato a una riunione oggi? Che cosa mi porto a casa?",
+    "Ho condiviso con qualcuno quello che sto vivendo?",
+    "La dipendenza ha pesato sulle mie scelte oggi? In che modo?",
+    "Chi sono le persone di cui mi fido, oggi?",
+    "Chi ha fiducia in me, oggi?",
+    "Ho dato qualcosa di me senza aspettarmi niente in cambio?",
+    "C'è stata paura nella mia giornata? Di che cosa?",
+    "Ho provato gioie o dolori forti oggi?",
+    "Ho sentito o incontrato qualcuno in recupero oggi?",
+    "Ero in pace con me stesso oggi?",
+    "Mi sono ricordato che oggi potevo scegliere?",
+    "Mi sono sentito parte delle persone intorno a me?",
+    "Mi sono lasciato ossessionare da qualcosa oggi?",
+    "Che cosa ho imparato di me stesso oggi?",
+    "C'è qualcuno a cui dovrei delle scuse?",
+    "Ho ammesso con qualcuno di aver sbagliato, oggi?",
+    "Mi sono preoccupato troppo di ieri o di domani?",
+    "Riesco ad accettarmi per quello che sono, oggi?",
+    "Ho fatto qualcosa che ha fatto male a me o a qualcun altro?",
+    "C'è qualcosa che sono disposto a cambiare? Che cosa?",
+    "Restare pulito è stata la cosa più importante oggi?",
+    "Per che cosa sono grato oggi?",
+    "Mi sono preso un momento di calma o di silenzio oggi?",
+  ];
+  const EVENING_ORDER = [12, 0, 21, 7, 29, 15, 3, 26, 10, 18, 5, 24, 1, 28, 14, 8, 22, 2, 17, 30, 11, 6, 25, 13, 19, 4, 27, 9, 20, 23, 16];
+  function eveningQuestions(d = new Date()) {
+    const day = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
+    const n = EVENING_ORDER.length;
+    return [0, 1, 2].map((i) => EVENING_Q[EVENING_ORDER[(day * 3 + i) % n]]);
+  }
+  const eveningEntryToday = () => state.diary.find((e) => e.evening && todayKey(new Date(e.t)) === todayKey());
+  function eveningCard() {
+    const done = eveningEntryToday();
+    if (done) return `<div class="card lav evening"><strong>🌙 Le domande della sera</strong>
+      <p class="small" style="margin:.3em 0 .5em">Fatto per oggi ✓ Le tue risposte sono qui sotto, nel diario. Domani troverai domande nuove.</p></div>`;
+    const qs = eveningQuestions();
+    return `<div class="card lav evening"><strong>🌙 Le domande della sera</strong>
+      <p class="small" style="margin:.3em 0 .4em">Tre domande per ripensare alla giornata. Rispondi solo a quelle che vuoi, con parole semplici: non ci sono risposte giuste o sbagliate.</p>
+      ${qs.map((q, i) => `<label class="q" for="ev${i}">${esc(q)}</label><textarea id="ev${i}" class="ev-input" placeholder="Scrivi qui, se ti va..."></textarea>`).join("")}
+      <button class="btn" id="evSave">Salva nel diario</button></div>`;
+  }
+  function bindEvening() {
+    const b = $("#evSave"); if (!b) return;
+    b.onclick = () => {
+      const qs = eveningQuestions();
+      const parts = qs.map((q, i) => [q, $("#ev" + i).value.trim()]).filter(([, a]) => a);
+      if (!parts.length) { toast("Rispondi ad almeno una domanda"); return; }
+      const text = parts.map(([q, a]) => q + "\n" + a).join("\n\n");
+      state.diary.push({ id: Date.now(), t: Date.now(), text, evening: true, readingId: null, readingTitle: "Le domande della sera" });
+      save(); toast("Salvato nel diario");
+      if (isCrisis(text)) openCrisis();
+      viewDiario();
+    };
+  }
+
   function viewDiario() {
     const showChecks = state.diaryShowChecks !== false;
     const items = diaryItems({ diary: true, checkins: showChecks });
@@ -482,7 +552,7 @@
         ${checkSummary(it.c) ? `<div class="small">${esc(checkSummary(it.c))}</div>` : ""}
         ${it.c.note ? `<p class="entry-text">${esc(it.c.note)}</p>` : ""}</div>`;
       const e = it.e;
-      return head + `<div class="card entry"><div class="entry-meta">✍️ ${esc(fmtTime(d))}${e.readingTitle ? ` · su «${esc(e.readingTitle)}»` : ""}${e.edited ? " · modificata" : ""}</div>
+      return head + `<div class="card entry"><div class="entry-meta">${e.evening ? "🌙" : "✍️"} ${esc(fmtTime(d))}${e.evening ? " · Le domande della sera" : e.readingTitle ? ` · su «${esc(e.readingTitle)}»` : ""}${e.edited ? " · modificata" : ""}</div>
         <p class="entry-text">${esc(e.text)}</p>
         <div class="row"><button class="link-btn" data-edit="${e.id}">Modifica</button><button class="link-btn del" data-del="${e.id}">Elimina</button></div></div>`;
     }).join("");
@@ -492,10 +562,12 @@
         <button class="btn" id="dNew">✍️ Scrivi una riflessione</button>
         <button class="btn alt" id="dExport" ${items.length ? "" : "disabled"}>📤 Esporta e invia</button>
       </div>
+      ${eveningCard()}
       <label class="check-line"><input type="checkbox" id="dChecks" ${showChecks ? "checked" : ""}> Mostra anche le note di «Come sto»</label>
       ${list || `<div class="card sage"><strong>Il diario è vuoto</strong>
         <p class="small" style="margin:.3em 0 0">Puoi scrivere qui quello che pensi, oppure toccare <strong>✍️ Scrivi</strong> sotto una riflessione: la tua nota resterà collegata a quel testo.</p></div>`}`;
     $("#dNew").onclick = () => openWrite();
+    bindEvening();
     $("#dExport").onclick = openExport;
     $("#dChecks").onchange = (e) => { state.diaryShowChecks = e.target.checked; save(); viewDiario(); };
     view.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openWrite({ entry: state.diary.find((x) => x.id === +b.dataset.edit) })));
@@ -528,7 +600,7 @@
         if (sum) lines.push(sum);
         if (it.c.note) lines.push("Nota: " + it.c.note);
       } else {
-        lines.push(fmtDay(d) + ", ore " + fmtTime(d) + (it.e.readingTitle ? " · Riflessione su «" + it.e.readingTitle + "»" : " · Riflessione"));
+        lines.push(fmtDay(d) + ", ore " + fmtTime(d) + (it.e.evening ? " · Le domande della sera" : it.e.readingTitle ? " · Riflessione su «" + it.e.readingTitle + "»" : " · Riflessione"));
         lines.push(it.e.text);
       }
       lines.push("");
@@ -617,6 +689,7 @@
     ["☆ Salva e ✍️ Scrivi", "Sotto ogni riflessione ci sono due pulsanti. <strong>Salva</strong> la mette tra le preferite (le ritrovi in Argomenti). <strong>Scrivi</strong> apre uno spazio dove annotare cosa ti fa pensare: la nota va nel Diario con la data e il titolo della riflessione."],
     ["💚 Come sto", "Un check-in di pochi secondi: umore, sonno, energia, voglia di usare e una nota libera. Rispondi solo a quello che vuoi. Dopo il salvataggio l'app ti propone una lettura adatta a come stai, e sotto vedi l'umore degli ultimi 7 giorni."],
     ["📔 Diario", "Qui rileggi tutto quello che hai scritto, dal più recente, diviso per giorno. Puoi scrivere una riflessione libera, modificarla o eliminarla. Se vuoi, il diario mostra anche le note di «Come sto»."],
+    ["🌙 Le domande della sera", "In cima al Diario trovi ogni giorno tre domande per ripensare alla giornata (per esempio: «Sono stato gentile con me stesso oggi?»). Cambiano ogni giorno e si ripetono solo dopo una decina di giorni. Rispondi solo a quelle che vuoi: le risposte vanno nel diario con la data, e puoi rileggerle o inviarle come le altre note. Dopo le 18 la schermata Oggi te lo ricorda. Sono ispirate all'inventario giornaliero di NA «Vivendo il programma»."],
     ["📤 Esporta e invia", "Dal Diario (o qui nelle Impostazioni) puoi mandare le tue riflessioni a chi vuoi, per esempio allo sponsor o al terapeuta. Scegli il periodo e cosa includere, controlla l'anteprima e poi: <strong>Invia con…</strong> (WhatsApp, Telegram, email e le altre app del telefono), <strong>Email</strong>, <strong>Salva file</strong>, <strong>Stampa o PDF</strong> oppure <strong>Copia testo</strong>. Non parte niente senza che tu lo scelga."],
     ["📚 Argomenti", "Scegli un tema (paura, voglia di usare, ricaduta, gratitudine...) o cerca una parola. In fondo trovi le riflessioni che hai salvato."],
     ["💬 Parliamo", "Un assistente semplice che ti chiede come stai e ti propone letture o un esercizio di respiro. Funziona senza internet, non è una persona e non è un medico. La conversazione non viene salvata."],
