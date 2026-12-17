@@ -282,7 +282,10 @@
       <input type="search" id="q" placeholder="Cerca: paura, ricaduta, solitudine...">
       <div id="results"></div>
       <div class="topics">${Object.entries(TOPICS).map(([k, t]) => `<button class="topic" data-topic="${k}"><span>${t.icon}</span>${esc(t.label)}</button>`).join("")}</div>
-      ${state.favorites.length ? `<h2 style="margin-top:22px">★ Le mie salvate</h2>${READINGS.filter((r) => state.favorites.includes(r.id)).map((r) => readingCard(r, "lav")).join("")}` : ""}`;
+      ${state.favorites.length ? `<h2 style="margin-top:22px">★ Le mie salvate</h2>${READINGS.filter((r) => state.favorites.includes(r.id)).map((r) => readingCard(r, "lav")).join("")}` : ""}
+      <div class="card sage more-link"><strong>📖 Per approfondire</strong>
+        <p class="small">Un sito con informazioni sui problemi di dipendenza in generale. Si apre nel browser e serve la connessione.</p>
+        <a href="https://telavevodetto.pages.dev/" target="_blank" rel="noopener noreferrer" class="btn ghost">Apri il sito ↗</a></div>`;
     view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => viewArgomenti(b.dataset.topic)));
     $("#q").oninput = (e) => {
       const q = norm(e.target.value.trim());
