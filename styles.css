@@ -132,3 +132,5 @@ textarea{min-height:80px;resize:vertical}
 .guide details .small{margin-top:6px;color:var(--ink)}
 .tabbar button{font-size:.72rem}
 .ev-input{min-height:64px}
+a.btn{display:inline-block;text-decoration:none}
+.help-local h3{font-size:.95rem;margin:14px 0 2px}
