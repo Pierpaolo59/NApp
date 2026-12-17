@@ -285,7 +285,7 @@
       ${state.favorites.length ? `<h2 style="margin-top:22px">★ Le mie salvate</h2>${READINGS.filter((r) => state.favorites.includes(r.id)).map((r) => readingCard(r, "lav")).join("")}` : ""}
       <div class="card sage more-link"><strong>📖 Per approfondire</strong>
         <p class="small">Un sito con informazioni sui problemi di dipendenza in generale. Si apre nel browser e serve la connessione.</p>
-        <a href="https://telavevodetto.pages.dev/" target="_blank" rel="noopener noreferrer" class="btn ghost">Apri il sito ↗</a></div>
+        <a href="https://anteprima.telavevodetto.pages.dev/" target="_blank" rel="noopener noreferrer" class="btn ghost">Apri il sito ↗</a></div>
       <div class="card peach more-link help-local"><strong>🧭 Dove trovare aiuto in Sardegna</strong>
         <p class="small">Servizi pubblici per le dipendenze. Sono gratuiti; orari e numeri possono cambiare, quindi controlla sul sito ufficiale (dati verificati a dicembre 2026).</p>
         <h3>Cagliari: SerD della ASL n. 8</h3>
