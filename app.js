@@ -285,7 +285,20 @@
       ${state.favorites.length ? `<h2 style="margin-top:22px">★ Le mie salvate</h2>${READINGS.filter((r) => state.favorites.includes(r.id)).map((r) => readingCard(r, "lav")).join("")}` : ""}
       <div class="card sage more-link"><strong>📖 Per approfondire</strong>
         <p class="small">Un sito con informazioni sui problemi di dipendenza in generale. Si apre nel browser e serve la connessione.</p>
-        <a href="https://telavevodetto.pages.dev/" target="_blank" rel="noopener noreferrer" class="btn ghost">Apri il sito ↗</a></div>`;
+        <a href="https://telavevodetto.pages.dev/" target="_blank" rel="noopener noreferrer" class="btn ghost">Apri il sito ↗</a></div>
+      <div class="card peach more-link help-local"><strong>🧭 Dove trovare aiuto in Sardegna</strong>
+        <p class="small">Servizi pubblici per le dipendenze. Sono gratuiti; orari e numeri possono cambiare, quindi controlla sul sito ufficiale (dati verificati a dicembre 2026).</p>
+        <h3>Cagliari: SerD della ASL n. 8</h3>
+        <p class="small">Servizio Sanitario Dipendenze, Cittadella della Salute, Via dei Valenzani 4, Padiglione Q.<br>Lunedì–venerdì 8:00–13:30; lunedì–giovedì anche 15:00–18:00.</p>
+        <a href="tel:0706096300" class="btn alt">📞 070 609 6300</a>
+        <a href="https://www.asl8cagliari.it/strutture/servizio-sanitario-dipendenze-serd-cagliari/" target="_blank" rel="noopener noreferrer" class="btn ghost">Sito ASL Cagliari ↗</a>
+        <h3>Tutta la Sardegna</h3>
+        <p class="small">L'elenco ufficiale dei SerD della Sardegna (Alghero, Carbonia, Iglesias, Nuoro, Olbia, Oristano, Quartu, Sassari e altri), dal sito del Dipartimento per le politiche contro la droga.</p>
+        <a href="https://www.dipendenze.gov.it/it/servizi-sul-territorio/serd-in-italia/sardegna/" target="_blank" rel="noopener noreferrer" class="btn ghost">Elenco SerD Sardegna ↗</a>
+        <h3>Numero verde nazionale</h3>
+        <p class="small">Numero unico per le dipendenze dell'Istituto Superiore di Sanità: gratuito e anonimo, dal lunedì al venerdì. Dà informazioni e indica i servizi vicini a te.</p>
+        <a href="tel:800940789" class="btn alt">📞 800 940 789</a>
+        <p class="small">Per un'emergenza medica chiama il <a href="tel:112"><strong>112</strong></a>.</p></div>`;
     view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => viewArgomenti(b.dataset.topic)));
     $("#q").oninput = (e) => {
       const q = norm(e.target.value.trim());
